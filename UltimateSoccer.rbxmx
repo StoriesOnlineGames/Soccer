@@ -645,7 +645,12 @@ local function onPlayer(plr)
 	if clientPack then
 		local c = clientPack:Clone()
 		for _, d in ipairs(c:GetChildren()) do if d:IsA("LocalScript") then d.Disabled = false end end
-		c.Parent = plr:WaitForChild("PlayerGui")
+		-- a ScreenGui with ResetOnSpawn off keeps the scripts alive when the character spawns
+		local keep = Instance.new("ScreenGui")
+		keep.Name = "SoccerScripts"
+		keep.ResetOnSpawn = false
+		c.Parent = keep
+		keep.Parent = plr:WaitForChild("PlayerGui")
 	end
 	plr.CharacterAdded:Connect(function(ch) onCharacter(plr, ch) end)
 	if plr.Character then task.spawn(onCharacter, plr, plr.Character) end
@@ -3443,7 +3448,7 @@ do
 	H.lobby = make("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.42, 0), Size = UDim2.new(0, 124, 0, 300)}, hud)
 	make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5)}, H.lobby)
 	for _, b in ipairs({{"PLAY", "play", rgb(35, 160, 90)}, {"WHEEL", "wheel", rgb(205, 55, 125)}, {"BOOKBAG", "bag"}, {"STORE", "store"}, {"CHALLENGES", "tasks"}, {"PRACTICE", "practice"}, {"PROFILE", "profile"}, {"MY PLAYER", "look"}, {"SETTINGS", "settings"}}) do
-		UI.button(H.lobby, b[1], UDim2.new(1, 0, 0, 29), nil, b[3] or K.panel, function() if UI.profile then UI.menus[b[2]]() end end)
+		UI.button(H.lobby, b[1], UDim2.new(1, 0, 0, 29), nil, b[3] or K.panel, function() if UI.profile then UI.menus[b[2]]() else UI.toast("Still loading your player. Try again in a moment.") end end)
 	end
 	H.wallet = label(H.lobby, "", UDim2.new(1.6, 0, 0, 18), nil, {Max = 14, TextColor3 = rgb(255, 220, 110), TextStrokeTransparency = 0.5, LayoutOrder = 9})
 	-- VAR frame
@@ -4321,6 +4326,17 @@ RunService:BindToRenderStep("SoccerDraw", Enum.RenderPriority.Camera.Value + 1, 
 		end
 	end
 	if #parts > 0 then workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged) end
+end)
+
+-- if the first profile message was missed, ask for it until it arrives
+task.spawn(function()
+	for _ = 1, 20 do
+		task.wait(1.5)
+		if UI.profile then return end
+		local ok, good, _, p = pcall(function() return Soccer.Menu:InvokeServer("get") end)
+		if ok and good and p and not UI.profile then E.profile(p) end
+	end
+	if not UI.profile then UI.toast("The server did not start. Check View > Output for red text.") end
 end)
 ]]></ProtectedString></Properties></Item>
 <Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">Rig</string><ProtectedString name="Source"><![CDATA[-- Rig: builds a footballer and animates him with maths, so no animation uploads are needed.
